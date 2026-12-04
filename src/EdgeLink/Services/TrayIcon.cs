@@ -16,6 +16,7 @@ internal sealed class TrayIcon : IDisposable {
     private readonly WinForms.NotifyIcon _icon;
     private readonly ContextMenu _menu;
     private readonly MenuItem _enabledItem;
+    private readonly BrightnessFlyout _flyout;
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hwnd);
@@ -47,13 +48,50 @@ internal sealed class TrayIcon : IDisposable {
             Icon = new System.Drawing.Icon(stream, WinForms.SystemInformation.SmallIconSize),
             Visible = true
         };
+        _flyout = new BrightnessFlyout(controller, showWindow);
+        _flyout.WarmUp();
+
+        // a click opens the brightness panel at once, a click while it is open closes it, and a
+        // double-click (whose first click briefly opens the panel) opens the window
+        _icon.MouseClick += (_, e) => Guard(() => {
+            if (e.Button != WinForms.MouseButtons.Left) return;
+
+            if (_flyout.IsOpen) {
+                _flyout.Dismiss();
+                return;
+            }
+
+            // the panel was dismissed by this very click, which was therefore meant to close it
+            if (DateTime.UtcNow - BrightnessFlyout.LastClosed < TimeSpan.FromMilliseconds(400)) return;
+
+            _flyout.Open();
+        });
+        _icon.MouseDoubleClick += (_, e) => Guard(() => {
+            if (e.Button != WinForms.MouseButtons.Left) return;
+
+            _flyout.Dismiss();
+            showWindow();
+        });
         _icon.MouseUp += (_, e) => {
-            if (e.Button == WinForms.MouseButtons.Left) showWindow();
-            else if (e.Button == WinForms.MouseButtons.Right) _menu.IsOpen = true;
+            if (e.Button == WinForms.MouseButtons.Right) _menu.IsOpen = true;
         };
 
         controller.Changed += Update;
         Update();
+    }
+
+    /// <summary>
+    /// The icon's events arrive through a WinForms window procedure, outside WPF's handler for
+    /// unhandled exceptions; one escaping there would bring up the bare .NET crash dialog.
+    /// </summary>
+    private static void Guard(Action action)
+    {
+        try {
+            action();
+        }
+        catch (Exception e) {
+            Log.Write("Handling a tray icon click failed", e);
+        }
     }
 
     private void Update()
@@ -66,6 +104,7 @@ internal sealed class TrayIcon : IDisposable {
     public void Dispose()
     {
         _controller.Changed -= Update;
+        _flyout.Close();
         _menu.IsOpen = false;
         _icon.Visible = false;
         _icon.Dispose();

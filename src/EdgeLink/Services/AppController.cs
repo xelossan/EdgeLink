@@ -35,6 +35,7 @@ internal sealed class AppController : IDisposable {
         IsFirstRun = !_store.Exists;
         Config = _store.Load();
         _hook = new MouseHook(_engine);
+        Brightness = new BrightnessService(this);
 
         _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _saveTimer.Tick += (_, _) => SaveNow();
@@ -48,6 +49,7 @@ internal sealed class AppController : IDisposable {
     }
 
     public AppConfig Config { get; }
+    public BrightnessService Brightness { get; }
     public IReadOnlyList<OnlineMonitor> Online { get; private set; } = [];
     public bool IsFirstRun { get; }
     public bool HotkeyAvailable => _hook.HotkeyRegistered;

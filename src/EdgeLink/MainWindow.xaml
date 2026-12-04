@@ -37,13 +37,8 @@
                 <CheckBox x:Name="BlockBox" Content="Block edges outside links" VerticalAlignment="Center"
                           ToolTip="On a monitor that has at least one link, the cursor can leave only through links"
                           Click="BlockBox_Click" />
-                <TextBlock Text="Autostart" VerticalAlignment="Center" Margin="24,0,8,0" />
-                <ComboBox x:Name="AutostartBox" Width="200" SelectionChanged="AutostartBox_SelectionChanged">
-                    <ComboBoxItem Content="Off" />
-                    <ComboBoxItem Content="On" />
-                    <ComboBoxItem Content="As administrator"
-                                  ToolTip="Needed for EdgeLink to keep working while a window running as administrator is active" />
-                </ComboBox>
+                <Button Content="Settings" Margin="20,0,0,0" Click="Settings_Click"
+                        ToolTip="Starting with Windows and the Home Assistant connection" />
             </StackPanel>
         </Grid>
 

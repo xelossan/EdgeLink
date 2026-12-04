@@ -48,6 +48,8 @@ public sealed class ConfigStore(string path) {
     private static void Sanitize(AppConfig config)
     {
         config.Settings ??= new AppSettings();
+        config.Settings.HomeAssistantUrl ??= "";
+        config.Settings.HomeAssistantToken ??= "";
         config.Monitors ??= [];
         config.Links ??= [];
 
@@ -57,6 +59,8 @@ public sealed class ConfigStore(string path) {
             monitor.OtherFingerprints ??= [];
             monitor.OtherFingerprints.RemoveAll(f => f == null);
             monitor.Label ??= "";
+            monitor.BrightnessEntity ??= "";
+            if (!Enum.IsDefined(monitor.BrightnessControl)) monitor.BrightnessControl = BrightnessControl.Auto;
         }
 
         var known = config.Monitors.Select(m => m.Id).ToHashSet();

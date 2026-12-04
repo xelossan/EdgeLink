@@ -22,6 +22,22 @@ public sealed class AppSettings {
 
     /// <summary>Draw monitors on the schematic at their physical sizes instead of by pixel count.</summary>
     public bool PhysicalLayout { get; set; } = true;
+
+    /// <summary>Base address of Home Assistant, e.g. http://homeassistant.local:8123; empty when not used.</summary>
+    public string HomeAssistantUrl { get; set; } = "";
+
+    /// <summary>Long-lived access token, encrypted so that only the current Windows user can read it.</summary>
+    public string HomeAssistantToken { get; set; } = "";
+}
+
+public enum BrightnessControl {
+    /// <summary>Through the monitor (DDC/CI) when it answers, otherwise none.</summary>
+    Auto,
+    Off,
+    Monitor,
+
+    /// <summary>Through a Home Assistant input_number that an automation applies to the device.</summary>
+    HomeAssistant
 }
 
 /// <summary>
@@ -45,6 +61,28 @@ public sealed class MonitorProfile {
 
     /// <summary>Screen diagonal typed in by the user; overrides whatever the monitor reports.</summary>
     public double? DiagonalInches { get; set; }
+
+    public BrightnessControl BrightnessControl { get; set; } = BrightnessControl.Auto;
+
+    /// <summary>The Home Assistant entity, e.g. input_number.ipad_brightness, used with <see cref="BrightnessControl.HomeAssistant"/>.</summary>
+    public string BrightnessEntity { get; set; } = "";
+}
+
+/// <summary>Converts between the 0–100 % shown to the user and a device's own brightness range.</summary>
+public static class BrightnessScale {
+    public static int ToPercent(double value, double min, double max) =>
+        max <= min ? 0 : (int) Math.Round(Math.Clamp((value - min) / (max - min), 0, 1) * 100);
+
+    public static double FromPercent(int percent, double min, double max, double step = 0)
+    {
+        if (max <= min) return min;
+
+        var value = min + Math.Clamp(percent, 0, 100) / 100.0 * (max - min);
+        if (step > 0) value = min + Math.Round((value - min) / step) * step;
+
+        // rounding keeps values such as 0.30000000000000004 out of what is sent to the device
+        return Math.Clamp(Math.Round(value, 6), min, max);
+    }
 }
 
 /// <summary>Everything Windows tells us about a monitor that can help recognise it again.</summary>

@@ -17,6 +17,11 @@ public partial class MainWindow : Window {
     private TextBox? _labelBox;
     private bool _syncing;
 
+    /// <summary>Where <see cref="Add"/> puts elements: the side panel, or a section being built inside it.</summary>
+    private Panel? _addTarget;
+
+    private static bool _detailsExpanded;
+
     internal MainWindow(AppController controller)
     {
         _controller = controller;
@@ -33,16 +38,6 @@ public partial class MainWindow : Window {
             StatusText.Text = DefaultStatus();
         };
         StatusText.Text = DefaultStatus();
-
-        _syncing = true;
-        try {
-            AutostartBox.SelectedIndex = (int) Autostart.Get();
-        }
-        catch (Exception e) {
-            Log.Write("Reading the autostart state failed", e);
-        }
-
-        _syncing = false;
 
         OnControllerChanged();
     }
@@ -117,32 +112,7 @@ public partial class MainWindow : Window {
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => _controller.RefreshMonitors();
 
-    private void AutostartBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_syncing || AutostartBox.SelectedIndex < 0) return;
-
-        bool changed;
-        try {
-            changed = Autostart.Set((AutostartMode) AutostartBox.SelectedIndex);
-        }
-        catch (Exception exception) {
-            Log.Write("Changing autostart failed", exception);
-            changed = false;
-        }
-
-        if (changed) return;
-
-        _syncing = true;
-        try {
-            AutostartBox.SelectedIndex = (int) Autostart.Get();
-        }
-        catch (Exception) {
-            AutostartBox.SelectedIndex = 0;
-        }
-
-        _syncing = false;
-        ShowMessage("Could not change the autostart setting.");
-    }
+    private void Settings_Click(object sender, RoutedEventArgs e) => SettingsWindow.Open(this, _controller);
 
     // ---------------------------------------------------------------- side panel
 
@@ -227,12 +197,41 @@ public partial class MainWindow : Window {
         Add(Heading("Monitor"));
 
         Add(Caption("Name in EdgeLink"));
-        _labelBox = new TextBox { Text = profile.Label, Margin = new Thickness(0, 0, 0, 12) };
+        _labelBox = new TextBox { Text = profile.Label, Margin = new Thickness(0, 0, 0, 6) };
         _labelBox.TextChanged += (_, _) => {
             profile.Label = _labelBox.Text;
             _controller.Commit();
         };
         Add(_labelBox);
+        Add(Note(online != null ? $"Connected · {fingerprint.Width} × {fingerprint.Height} px" : "Disconnected"));
+
+        AddBrightnessEditor(profile, online);
+
+        var links = config.Links.Where(l => l.A.MonitorId == profile.Id || l.B.MonitorId == profile.Id).ToList();
+        Add(SubHeading("Links of this monitor"));
+        if (links.Count == 0) Add(Note("None. Drag from one of its edges to an edge of another monitor."));
+        foreach (var link in links) Add(LinkRow(link));
+
+        // needed rarely, so folded away to keep the panel short; stays open or closed while clicking around
+        var details = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+        var expander = new Expander { Header = "Recognition & size", IsExpanded = _detailsExpanded, Content = details, Margin = new Thickness(0, 18, 0, 0) };
+        expander.Expanded += (_, _) => _detailsExpanded = true;
+        expander.Collapsed += (_, _) => _detailsExpanded = false;
+        Add(expander);
+
+        _addTarget = details;
+        try {
+            AddRecognition(profile, online);
+        }
+        finally {
+            _addTarget = null;
+        }
+    }
+
+    private void AddRecognition(MonitorProfile profile, OnlineMonitor? online)
+    {
+        var config = _controller.Config;
+        var fingerprint = profile.Fingerprint;
 
         var identity = fingerprint.HasEdid
             ? fingerprint.Serial.Length > 0 ? "certain (EDID serial number)" : "good (EDID model and port)"
@@ -289,11 +288,100 @@ public partial class MainWindow : Window {
                 Add(swap);
             }
         }
+    }
 
-        var links = config.Links.Where(l => l.A.MonitorId == profile.Id || l.B.MonitorId == profile.Id).ToList();
-        Add(SubHeading("Links of this monitor"));
-        if (links.Count == 0) Add(Note("None. Drag from one of its edges to an edge of another monitor."));
-        foreach (var link in links) Add(LinkRow(link));
+    private sealed record BrightnessChoice(BrightnessControl Control, string Entity = "");
+
+    /// <summary>One drop-down for how the brightness is set, and a slider to try it out.</summary>
+    private void AddBrightnessEditor(MonitorProfile profile, OnlineMonitor? online)
+    {
+        var brightness = _controller.Brightness;
+        var hasEdid = profile.Fingerprint.HasEdid;
+        var current = profile.BrightnessControl == BrightnessControl.Auto
+            ? hasEdid ? BrightnessControl.Monitor : BrightnessControl.Off
+            : profile.BrightnessControl;
+
+        Add(SubHeading("Brightness"));
+
+        var choices = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 6) };
+        var syncing = true;
+
+        ComboBoxItem Choice(string text, BrightnessChoice choice, string? tip = null)
+        {
+            var item = new ComboBoxItem { Content = text, Tag = choice, ToolTip = tip };
+            choices.Items.Add(item);
+            return item;
+        }
+
+        var none = Choice("None", new(BrightnessControl.Off));
+        var ddc = hasEdid || current == BrightnessControl.Monitor
+            ? Choice("This monitor (DDC/CI)", new(BrightnessControl.Monitor), "Through the monitor itself, like its on-screen menu")
+            : null;
+
+        // shown until the list of helpers arrives from Home Assistant, or if the helper is gone from it
+        var configured = current == BrightnessControl.HomeAssistant
+            ? Choice($"Home Assistant: {profile.BrightnessEntity}", new(BrightnessControl.HomeAssistant, profile.BrightnessEntity), profile.BrightnessEntity)
+            : null;
+
+        choices.SelectedItem = current switch {
+            BrightnessControl.Monitor => ddc,
+            BrightnessControl.HomeAssistant => configured,
+            _ => none
+        };
+        syncing = false;
+
+        choices.SelectionChanged += (_, _) => {
+            if (syncing || choices.SelectedItem is not ComboBoxItem { Tag: BrightnessChoice choice }) return;
+
+            profile.BrightnessControl = choice.Control;
+            if (choice.Control == BrightnessControl.HomeAssistant) profile.BrightnessEntity = choice.Entity;
+
+            // the commit rebuilds this panel, so it waits until the drop-down has finished closing
+            Dispatcher.BeginInvoke(_controller.Commit);
+        };
+        Add(choices);
+
+        var problem = Note("");
+        problem.Visibility = Visibility.Collapsed;
+        Add(problem);
+
+        if (brightness.HomeAssistantConfigured) {
+            LoadHelpers();
+        }
+        else if (!hasEdid || current == BrightnessControl.HomeAssistant) {
+            Add(Note("Screens that cannot set their own brightness, such as tablets, can be controlled through Home Assistant."));
+            var setup = new Button { Content = "Set up Home Assistant…", Margin = new Thickness(0, 0, 0, 8) };
+            setup.Click += (_, _) => SettingsWindow.Open(this, _controller);
+            Add(setup);
+        }
+
+        if (online != null && brightness.Resolve(online) != BrightnessControl.Off) {
+            Add(new BrightnessSlider(brightness, online, label: null, hideIfAutomaticFails: false));
+        }
+
+        async void LoadHelpers()
+        {
+            try {
+                var numbers = await brightness.ListNumbersAsync();
+
+                syncing = true;
+                foreach (var number in numbers) {
+                    var item = Choice($"Home Assistant: {number.Name}", new(BrightnessControl.HomeAssistant, number.EntityId), number.EntityId);
+                    if (configured == null || number.EntityId != profile.BrightnessEntity) continue;
+
+                    choices.Items.Remove(configured);
+                    choices.SelectedItem = item;
+                    configured = null;
+                }
+
+                syncing = false;
+            }
+            catch (HomeAssistantException e) {
+                syncing = false;
+                problem.Text = e.Message;
+                problem.Visibility = Visibility.Visible;
+            }
+        }
     }
 
     /// <summary>Lets the user type the screen diagonal in, for monitors that misreport their size.</summary>
@@ -505,7 +593,7 @@ public partial class MainWindow : Window {
 
     // ---------------------------------------------------------------- small building blocks
 
-    private void Add(UIElement element) => SidePanel.Children.Add(element);
+    private void Add(UIElement element) => (_addTarget ?? SidePanel).Children.Add(element);
 
     private static TextBlock Heading(string text) => new() { Text = text, FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 10) };
 
