@@ -14,9 +14,9 @@
     <!-- DPI awareness is declared in app.manifest so that it is in effect before any window or hook exists -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
 
-    <Version>0.1.4</Version>
+    <Version>0.2.0</Version>
     <Product>EdgeLink</Product>
-    <Description>Custom cursor passages between monitor edges.</Description>
+    <Description>Custom cursor passages between monitor edges, and screen brightness.</Description>
   </PropertyGroup>
 
   <ItemGroup>
