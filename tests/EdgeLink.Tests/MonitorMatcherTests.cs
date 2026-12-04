@@ -22,6 +22,28 @@ public class MonitorMatcherTests {
         Serial = "892678708", X = -1935, Y = 1440, Width = 2360, Height = 1640
     };
 
+    /// <summary>A virtual display Apollo creates for a Moonlight client; every connection gets a new device path.</summary>
+    private static MonitorFingerprint Apollo(string client, string serial, string path, int width, int height) => new() {
+        DevicePath = path, FriendlyName = client, AdapterPath = "sudovda", EdidManufacturer = 43853, EdidProduct = 53710,
+        Serial = serial, X = 3440, Y = 0, Width = width, Height = height
+    };
+
+    [Fact]
+    public void Apollo_clients_are_told_apart_by_serial_and_name()
+    {
+        var config = new AppConfig();
+        var ipad = MonitorMatcher.Assign(config, Detected(Apollo("iPad", "7998D8E8-4FB5", "uid256", 2360, 1640)))[0].Profile;
+
+        // the same maker, model, adapter and position, but another client
+        var tcl = MonitorMatcher.Assign(config, Detected(Apollo("TCL", "A41A9C4E-43BC", "uid258", 2200, 1440)))[0].Profile;
+        Assert.NotSame(ipad, tcl);
+
+        Assert.Same(ipad, MonitorMatcher.Assign(config, Detected(Apollo("iPad", "7998D8E8-4FB5", "uid260", 2360, 1640)))[0].Profile);
+        Assert.Same(tcl, MonitorMatcher.Assign(config, Detected(Apollo("TCL", "A41A9C4E-43BC", "uid261", 2200, 1440)))[0].Profile);
+        Assert.Equal(2, config.Monitors.Count);
+        Assert.Equal("7998D8E8-4FB5", ipad.Fingerprint.Serial);
+    }
+
     [Fact]
     public void A_merged_screen_is_recognised_through_either_connection()
     {

@@ -18,20 +18,26 @@ public static class MonitorMatcher {
         if (saved.HasEdid != current.HasEdid) return 0;
 
         var strong = saved.HasEdid;
+        var samePath = saved.DevicePath.Length > 0 && string.Equals(saved.DevicePath, current.DevicePath, StringComparison.OrdinalIgnoreCase);
         var score = 0;
 
         if (strong) {
             if (saved.EdidManufacturer != current.EdidManufacturer || saved.EdidProduct != current.EdidProduct) return 0;
+
+            // a virtual display driver fakes one maker and model for every device it streams to;
+            // Apollo tells its clients apart by a serial and a name of their own, and gives each new
+            // connection a new device path, so a pair differing in all three is two different screens
+            if (!samePath && Differ(saved.Serial, current.Serial) && Differ(saved.FriendlyName, current.FriendlyName)) return 0;
+
             score += 30;
 
-            // a differing serial is not held against the pair: virtual displays that fake an EDID
-            // (GlideX) may not keep theirs, and real twins are still separated by the bonus
+            // a differing serial alone is not held against the pair: virtual displays that fake an
+            // EDID (GlideX) may not keep theirs, and real twins are still separated by the bonus
             if (saved.Serial.Length > 0 && saved.Serial == current.Serial) score += 100;
         }
 
         var sameSize = (saved.Width == current.Width && saved.Height == current.Height)
                        || (saved.Width == current.Height && saved.Height == current.Width); // rotated
-        var samePath = saved.DevicePath.Length > 0 && string.Equals(saved.DevicePath, current.DevicePath, StringComparison.OrdinalIgnoreCase);
 
         // without EDID the device path merely reflects connection order, so the resolution is the
         // better hint; with EDID it is the other way round
@@ -44,6 +50,8 @@ public static class MonitorMatcher {
 
         return score;
     }
+
+    private static bool Differ(string saved, string current) => saved.Length > 0 && current.Length > 0 && saved != current;
 
     /// <summary>
     /// Matches the connected monitors to the profiles in <paramref name="config"/>, creating profiles

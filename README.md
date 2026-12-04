@@ -71,7 +71,9 @@ Whenever the set of screens changes, profiles are matched again:
 
 - ordinary monitors — by EDID serial number and model, and by port,
 - virtual displays without EDID (spacedesk and the like) — by resolution, adapter and position,
-  because their device path only reflects the order in which they were connected.
+  because their device path only reflects the order in which they were connected,
+- virtual displays that share one made-up EDID among all their devices (Apollo for Moonlight
+  clients) — by the serial number and name each device gets in it.
 
 A disconnected monitor keeps its links — they wait for it to return. Under "Recognition & size" in
 a monitor's panel: if two indistinguishable screens get mixed up, use "Swap with…"; if a known
