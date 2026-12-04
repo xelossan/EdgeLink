@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Copies the winget manifests attached to EdgeLink's GitHub releases into the directory that
-rewinged serves. Run periodically; releases that are already present are skipped."""
+"""Copies the winget manifests attached to the GitHub releases of the packages below into the
+directory that rewinged serves. Run periodically; releases that are already present are skipped."""
 
 import json
 import os
@@ -8,11 +8,12 @@ import re
 import sys
 import urllib.request
 
-REPO = "xelossan/EdgeLink"
-PACKAGE = "xelossan.EdgeLink"
-ASSET = PACKAGE + ".yaml"
+# GitHub repository -> winget package identifier; the release asset is "<identifier>.yaml"
+PACKAGES = {
+    "xelossan/EdgeLink": "xelossan.EdgeLink",
+    "xelossan/Houston": "xelossan.Houston",
+}
 TARGET = os.environ.get("REWINGED_MANIFESTS", "/var/lib/rewinged/manifests")
-INSTALLER_PREFIX = "https://github.com/%s/releases/download/" % REPO
 
 
 def fetch(url):
@@ -21,8 +22,12 @@ def fetch(url):
         return response.read()
 
 
-def main():
-    releases = json.loads(fetch("https://api.github.com/repos/%s/releases?per_page=50" % REPO))
+def sync(repo, package):
+    asset_name = package + ".yaml"
+    installer_prefix = "https://github.com/%s/releases/download/" % repo
+    publisher, name = package.split(".", 1)
+
+    releases = json.loads(fetch("https://api.github.com/repos/%s/releases?per_page=50" % repo))
     added = 0
 
     for release in releases:
@@ -30,12 +35,12 @@ def main():
         if release.get("draft") or not re.fullmatch(r"v\d+(\.\d+){1,3}", tag):
             continue
 
-        directory = os.path.join(TARGET, "xelossan", "EdgeLink", tag[1:])
-        path = os.path.join(directory, ASSET)
+        directory = os.path.join(TARGET, publisher, name, tag[1:])
+        path = os.path.join(directory, asset_name)
         if os.path.exists(path):
             continue
 
-        asset = next((a for a in release.get("assets", []) if a.get("name") == ASSET), None)
+        asset = next((a for a in release.get("assets", []) if a.get("name") == asset_name), None)
         if asset is None:
             continue
 
@@ -43,10 +48,10 @@ def main():
 
         # the manifest tells winget what to download and run, so refuse anything unexpected
         urls = re.findall(r"^\s*InstallerUrl:\s*(\S+)\s*$", text, re.MULTILINE)
-        if ("PackageIdentifier: %s\n" % PACKAGE) not in text \
+        if ("PackageIdentifier: %s\n" % package) not in text \
                 or ("PackageVersion: %s\n" % tag[1:]) not in text \
-                or not urls or not all(u.startswith(INSTALLER_PREFIX + tag + "/") for u in urls):
-            print("Skipping %s: manifest does not look right" % tag, file=sys.stderr)
+                or not urls or not all(u.startswith(installer_prefix + tag + "/") for u in urls):
+            print("Skipping %s %s: manifest does not look right" % (repo, tag), file=sys.stderr)
             continue
 
         os.makedirs(directory, exist_ok=True)
@@ -54,10 +59,27 @@ def main():
         with open(temporary, "w", encoding="utf-8", newline="\n") as file:
             file.write(text)
         os.replace(temporary, path)
-        print("Added %s" % tag)
+        print("Added %s %s" % (package, tag))
         added += 1
 
+    return added
+
+
+def main():
+    added = 0
+    failed = False
+
+    for repo, package in PACKAGES.items():
+        # one repository being unreachable must not keep the others from updating
+        try:
+            added += sync(repo, package)
+        except Exception as error:
+            print("%s: %s" % (repo, error), file=sys.stderr)
+            failed = True
+
     print("Done, %d new" % added)
+    if failed:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

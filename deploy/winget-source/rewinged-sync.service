@@ -1,5 +1,5 @@
 [Unit]
-Description=Fetch new EdgeLink winget manifests from GitHub releases
+Description=Fetch new winget manifests (EdgeLink, Houston) from GitHub releases
 After=network-online.target
 Wants=network-online.target
 

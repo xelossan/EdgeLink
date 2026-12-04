@@ -1,15 +1,16 @@
 # winget source
 
 EdgeLink can be installed and updated with winget from a small self-hosted source. Nothing but
-manifests is hosted there; the executables are downloaded from the GitHub releases.
+manifests is hosted there; the executables are downloaded from the GitHub releases. The same
+source also serves [Houston](https://github.com/xelossan/Houston); the server setup below covers both.
 
 How a release reaches winget:
 
 1. A `v*` tag makes the release workflow run `New-Manifest.ps1` and attach
    `xelossan.EdgeLink.yaml` to the GitHub release.
-2. On the server, `rewinged-sync` (hourly systemd timer) copies manifests of new releases into
-   `/var/lib/rewinged/manifests`. It only accepts manifests whose installer URL points at this
-   repository's releases.
+2. On the server, `rewinged-sync` (hourly systemd timer) copies manifests of new releases of every
+   repository in its `PACKAGES` list into `/var/lib/rewinged/manifests`. It only accepts a
+   manifest whose installer URL points at the releases of the repository it came from.
 3. [rewinged](https://github.com/jantari/rewinged) serves that directory as a winget REST source
    on `127.0.0.1:8090`; nginx publishes it over HTTPS under `/winget/`.
 
