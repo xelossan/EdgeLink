@@ -12,6 +12,7 @@ import urllib.request
 PACKAGES = {
     "xelossan/EdgeLink": "xelossan.EdgeLink",
     "xelossan/Houston": "xelossan.Houston",
+    "xelossan/AzSwitch": "xelossan.AzSwitch",
 }
 TARGET = os.environ.get("REWINGED_MANIFESTS", "/var/lib/rewinged/manifests")
 

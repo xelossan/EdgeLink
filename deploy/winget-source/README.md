@@ -2,7 +2,8 @@
 
 EdgeLink can be installed and updated with winget from a small self-hosted source. Nothing but
 manifests is hosted there; the executables are downloaded from the GitHub releases. The same
-source also serves [Houston](https://github.com/xelossan/Houston); the server setup below covers both.
+source also serves [Houston](https://github.com/xelossan/Houston) and [AzSwitch](https://github.com/xelossan/AzSwitch);
+the server setup below covers all of them.
 
 How a release reaches winget:
 
