@@ -1,52 +1,38 @@
 # winget source
 
-EdgeLink can be installed and updated with winget from a small self-hosted source. Nothing but
-manifests is hosted there; the executables are downloaded from the GitHub releases. The same
-source also serves [Houston](https://github.com/xelossan/Houston) and [AzSwitch](https://github.com/xelossan/AzSwitch);
-the server setup below covers all of them.
+EdgeLink is installed and updated with winget from a self-hosted package source. Only manifests are
+kept there; winget downloads the installer from this repository's GitHub releases. The server is
+set up and run outside this repository; it checks this repository's releases every hour.
 
-How a release reaches winget:
+## Releasing a new version
 
-1. A `v*` tag makes the release workflow run `New-Manifest.ps1` and attach
-   `xelossan.EdgeLink.yaml` to the GitHub release.
-2. On the server, `rewinged-sync` (hourly systemd timer) copies manifests of new releases of every
-   repository in its `PACKAGES` list into `/var/lib/rewinged/manifests`. It only accepts a
-   manifest whose installer URL points at the releases of the repository it came from.
-3. [rewinged](https://github.com/jantari/rewinged) serves that directory as a winget REST source
-   on `127.0.0.1:8090`; nginx publishes it over HTTPS under `/winget/`.
-
-## Server setup
-
-Any Linux machine with nginx and a valid HTTPS certificate will do.
-
-```sh
-sudo useradd --system --home-dir /var/lib/rewinged --shell /usr/sbin/nologin rewinged
-sudo install -d -o rewinged -g rewinged /var/lib/rewinged/manifests
-sudo install -m 755 rewinged /usr/local/bin/rewinged            # built from the rewinged sources
-sudo install -m 755 rewinged-sync /usr/local/bin/rewinged-sync
-sudo install -m 644 rewinged.service rewinged-sync.service rewinged-sync.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now rewinged.service rewinged-sync.timer
-```
-
-Include `nginx-winget.conf` in the HTTPS server block and reload nginx.
-`sudo systemctl start rewinged-sync` fetches manifests immediately instead of waiting for the timer.
-
-## Client
-
-In an elevated terminal, once:
+Nothing in this folder needs to change. Tag the commit and push the tag:
 
 ```powershell
-winget source add -n edgelink -a https://<host>/winget/api -t Microsoft.Rest
+git tag v1.2.3
+git push origin v1.2.3
 ```
 
-Then:
+The release workflow builds the version from the tag (the `<Version>` in the project file is used
+only for untagged builds, so bump it too to keep local builds labelled right), creates the GitHub
+release with the installer, and attaches `xelossan.EdgeLink.yaml` written by `New-Manifest.ps1`.
+Within the hour the source picks the manifest up, and `winget upgrade` offers the new version.
+
+## Installing
+
+Once, in an elevated terminal:
 
 ```powershell
-winget install xelossan.EdgeLink -s edgelink
+winget source add -n xsan -a https://<host>/winget/api -t Microsoft.Rest
+```
+
+Then, in any terminal:
+
+```powershell
+winget install xelossan.EdgeLink -s xsan
 winget upgrade xelossan.EdgeLink
 ```
 
-The package is the per-user installer (`installer/EdgeLink.iss`). It needs the .NET 10 Desktop
-Runtime (`winget install Microsoft.DotNet.DesktopRuntime.10`). An upgrade stops a running EdgeLink
-and starts it again afterwards.
+The package is the per-user installer (`installer/EdgeLink.iss`): no administrator rights needed.
+It needs the .NET 10 Desktop Runtime (`winget install Microsoft.DotNet.DesktopRuntime.10`). An upgrade
+stops a running EdgeLink and starts it again afterwards.
