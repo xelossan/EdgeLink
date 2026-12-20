@@ -61,7 +61,7 @@ internal static class Autostart {
         using (var identity = WindowsIdentity.GetCurrent()) user = identity.Name;
 
         // registered from XML because the command-line switches cannot turn off the defaults that
-        // stop a task on battery power or after three days
+        // stop a task on battery power or after three days, and run it at a low priority
         var xml = $"""
                    <?xml version="1.0" encoding="UTF-16"?>
                    <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
@@ -88,6 +88,7 @@ internal static class Autostart {
                        <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
                        <AllowHardTerminate>true</AllowHardTerminate>
                        <StartWhenAvailable>false</StartWhenAvailable>
+                       <Priority>4</Priority>
                        <Enabled>true</Enabled>
                      </Settings>
                      <Actions Context="Author">

@@ -211,20 +211,3 @@ internal sealed class AppController : IDisposable {
         SaveNow();
     }
 }
-
-internal static class Log {
-    private static readonly object Gate = new();
-
-    public static void Write(string message, Exception? exception = null)
-    {
-        try {
-            lock (Gate) {
-                Directory.CreateDirectory(AppController.DataDirectory);
-                File.AppendAllText(Path.Combine(AppController.DataDirectory, "edgelink.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {message}{(exception == null ? "" : Environment.NewLine + exception)}{Environment.NewLine}");
-            }
-        }
-        catch (Exception) {
-            // logging must never take the app down
-        }
-    }
-}
