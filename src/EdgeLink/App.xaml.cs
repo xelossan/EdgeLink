@@ -1,14 +1,14 @@
 using System.Windows;
+using EdgeLink.Native;
 using EdgeLink.Services;
 
 namespace EdgeLink;
 
 public partial class App : Application {
     private const string InstanceName = "EdgeLink.SingleInstance";
-    private const string ShowEventName = "EdgeLink.ShowWindow";
 
     private Mutex? _mutex;
-    private EventWaitHandle? _showEvent;
+    private WaitHandle? _showEvent;
     private AppController? _controller;
     private TrayIcon? _tray;
     private MainWindow? _window;
@@ -20,14 +20,7 @@ public partial class App : Application {
         _mutex = new Mutex(initiallyOwned: true, InstanceName, out var isFirstInstance);
         if (!isFirstInstance) {
             // already running: ask that instance to show its window instead
-            try {
-                using var existing = EventWaitHandle.OpenExisting(ShowEventName);
-                existing.Set();
-            }
-            catch (Exception) {
-                // the other instance runs elevated and is out of reach; nothing else to do
-            }
-
+            ShowSignal.TrySignal();
             _mutex = null;
             Shutdown();
             return;
@@ -43,16 +36,22 @@ public partial class App : Application {
         _controller.Start();
         _tray = new TrayIcon(_controller, ShowWindow, Shutdown);
 
-        _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
-        var showEvent = _showEvent;
-        new Thread(() => {
-            try {
-                while (showEvent.WaitOne()) Dispatcher.BeginInvoke(ShowWindow);
-            }
-            catch (ObjectDisposedException) {
-                // shutting down
-            }
-        }) { IsBackground = true, Name = "EdgeLink activation" }.Start();
+        try {
+            _showEvent = ShowSignal.Create();
+            var showEvent = _showEvent;
+            new Thread(() => {
+                try {
+                    while (showEvent.WaitOne()) Dispatcher.BeginInvoke(ShowWindow);
+                }
+                catch (ObjectDisposedException) {
+                    // shutting down
+                }
+            }) { IsBackground = true, Name = "EdgeLink activation" }.Start();
+        }
+        catch (Exception ex) {
+            // opening EdgeLink again will not bring this window up, but everything else works
+            Log.Write("Creating the show-window event failed", ex);
+        }
 
         // started by autostart: stay in the tray, unless there is nothing configured yet
         if (!e.Args.Contains("--tray") || _controller.IsFirstRun) ShowWindow();
