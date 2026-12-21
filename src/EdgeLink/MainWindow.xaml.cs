@@ -196,7 +196,7 @@ public partial class MainWindow : Window {
 
         Add(Heading("Monitor"));
 
-        Add(Caption("Name in EdgeLink"));
+        Add(Ui.Caption("Name in EdgeLink"));
         _labelBox = new TextBox { Text = profile.Label, Margin = new Thickness(0, 0, 0, 6) };
         _labelBox.TextChanged += (_, _) => {
             profile.Label = _labelBox.Text;
@@ -262,7 +262,7 @@ public partial class MainWindow : Window {
                     var message = $"This screen will use the name, size and links of \"{target.Label}\" and be recognised whichever way it is connected. "
                                   + $"The \"{profile.Label}\" profile will be removed"
                                   + (links > 0 ? $" and its {links} link(s) moved to \"{target.Label}\"." : ".");
-                    if (!ConfirmDialog.Ask(this, $"Is \"{profile.Label}\" the same screen as \"{target.Label}\"?", message, "Merge")) return;
+                    if (!Dialog.Ask($"Is \"{profile.Label}\" the same screen as \"{target.Label}\"?", message, "Merge", owner: this)) return;
 
                     _controller.Merge(profile, target);
                     LayoutView.Select(null, target);
@@ -595,11 +595,11 @@ public partial class MainWindow : Window {
 
     private void Add(UIElement element) => (_addTarget ?? SidePanel).Children.Add(element);
 
+    // the side panel spaces its headings and notes differently from the dialogs, so it has its own
+
     private static TextBlock Heading(string text) => new() { Text = text, FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 10) };
 
     private static TextBlock SubHeading(string text) => new() { Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 16, 0, 6), TextWrapping = TextWrapping.Wrap };
-
-    private static TextBlock Caption(string text) => new() { Text = text, Opacity = 0.75, Margin = new Thickness(0, 0, 0, 4) };
 
     private static TextBlock Note(string text) => new() { Text = text, Opacity = 0.75, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
 

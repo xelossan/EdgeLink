@@ -27,7 +27,7 @@ internal sealed class SettingsWindow : Window {
 
         var content = new StackPanel { Margin = new Thickness(24, 20, 24, 20) };
 
-        content.Children.Add(Heading("Start with Windows"));
+        content.Children.Add(Ui.Heading("Start with Windows"));
         _autostart = new ComboBox { HorizontalAlignment = HorizontalAlignment.Left, Width = 220, Items = { "Off", "On", "As administrator" } };
         try {
             _autostartBefore = Autostart.Get();
@@ -38,19 +38,19 @@ internal sealed class SettingsWindow : Window {
 
         _autostart.SelectedIndex = (int) _autostartBefore;
         content.Children.Add(_autostart);
-        content.Children.Add(Note("\"As administrator\" keeps EdgeLink working while a window running as administrator is active."));
+        content.Children.Add(Ui.Note("\"As administrator\" keeps EdgeLink working while a window running as administrator is active."));
 
-        content.Children.Add(Heading("Home Assistant"));
-        content.Children.Add(Note("Sets the brightness of screens that cannot do it themselves, such as tablets, through input_number helpers that your automations apply to the devices."));
+        content.Children.Add(Ui.Heading("Home Assistant"));
+        content.Children.Add(Ui.Note("Sets the brightness of screens that cannot do it themselves, such as tablets, through input_number helpers that your automations apply to the devices."));
 
-        content.Children.Add(Caption("Address, e.g. http://homeassistant.local:8123"));
+        content.Children.Add(Ui.Caption("Address, e.g. http://homeassistant.local:8123"));
         _url = new TextBox { Text = settings.HomeAssistantUrl, Margin = new Thickness(0, 0, 0, 10) };
         content.Children.Add(_url);
 
-        content.Children.Add(Caption("Long-lived access token"));
+        content.Children.Add(Ui.Caption("Long-lived access token"));
         _token = new PasswordBox();
         content.Children.Add(_token);
-        content.Children.Add(Note(settings.HomeAssistantToken.Length > 0
+        content.Children.Add(Ui.Note(settings.HomeAssistantToken.Length > 0
             ? "A token is saved. Leave the field empty to keep it. Clear the address to disconnect Home Assistant."
             : "Create one in Home Assistant: your profile → Security → Long-lived access tokens."));
 
@@ -84,8 +84,7 @@ internal sealed class SettingsWindow : Window {
         testRow.Children.Add(_status);
         content.Children.Add(testRow);
 
-        var save = new Button { Content = "Save", IsDefault = true, MinWidth = 96, Margin = new Thickness(0, 0, 8, 0) };
-        if (TryFindResource("AccentButtonStyle") is Style accent) save.Style = accent;
+        var save = Ui.Accent(new Button { Content = "Save", IsDefault = true, MinWidth = 96, Margin = new Thickness(0, 0, 8, 0) });
         save.Click += (_, _) => Save();
 
         var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 96 };
@@ -130,10 +129,4 @@ internal sealed class SettingsWindow : Window {
         _controller.Commit();
         DialogResult = true;
     }
-
-    private static TextBlock Heading(string text) => new() { Text = text, FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
-
-    private static TextBlock Caption(string text) => new() { Text = text, Opacity = 0.75, Margin = new Thickness(0, 0, 0, 4) };
-
-    private static TextBlock Note(string text) => new() { Text = text, Opacity = 0.75, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 18) };
 }

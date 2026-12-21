@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Media;
 using System.Windows.Threading;
 using EdgeLink.Native;
 using EdgeLink.Services;
@@ -45,11 +44,7 @@ internal sealed class BrightnessFlyout : Window {
 
         var title = new TextBlock { Text = "Brightness", FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
 
-        var open = new Button {
-            Content = new TextBlock { Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14 },
-            ToolTip = "Open EdgeLink", Padding = new Thickness(8, 6, 8, 6),
-            Background = Brushes.Transparent, BorderThickness = new Thickness(0)
-        };
+        var open = Ui.IconButton(Ui.OpenGlyph, "Open EdgeLink");
         open.Click += (_, _) => {
             Dismiss();
             showWindow();
