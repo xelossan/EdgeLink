@@ -20,6 +20,8 @@ internal sealed class BrightnessFlyout : Window {
     /// <summary>The taskbar and its tray overflow: clicking them does not dismiss the panel (the tray icon toggles it itself).</summary>
     private static readonly HashSet<string> ShellTrayClasses = ["Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland"];
 
+    private enum Side { Left, Top, Right, Bottom }
+
     private readonly BrightnessService _brightness;
     private readonly StackPanel _rows = new();
     private readonly TextBlock _empty;
@@ -226,10 +228,10 @@ internal sealed class BrightnessFlyout : Window {
         var alongX = Math.Clamp(_anchor.X - width / 2, work.Left + ScreenMargin, Math.Max(work.Left + ScreenMargin, work.Right - width - ScreenMargin));
         var alongY = Math.Clamp(_anchor.Y - height / 2, work.Top + ScreenMargin, Math.Max(work.Top + ScreenMargin, work.Bottom - height - ScreenMargin));
 
-        var (x, y) = TaskbarEdge(info) switch {
-            Core.Edge.Left => (work.Left + ScreenMargin, alongY),
-            Core.Edge.Right => (work.Right - width - ScreenMargin, alongY),
-            Core.Edge.Top => (alongX, work.Top + ScreenMargin),
+        var (x, y) = TaskbarSide(info) switch {
+            Side.Left => (work.Left + ScreenMargin, alongY),
+            Side.Right => (work.Right - width - ScreenMargin, alongY),
+            Side.Top => (alongX, work.Top + ScreenMargin),
             _ => (alongX, work.Bottom - height - ScreenMargin)
         };
 
@@ -243,19 +245,19 @@ internal sealed class BrightnessFlyout : Window {
     /// short of the screen. An auto-hiding taskbar takes no room; then it is the side the click was
     /// nearest to, since the icon was clicked on the taskbar.
     /// </summary>
-    private Core.Edge TaskbarEdge(NativeMethods.MONITORINFO info)
+    private Side TaskbarSide(NativeMethods.MONITORINFO info)
     {
         var screen = info.rcMonitor;
         var work = info.rcWork;
 
-        var sides = new List<(Core.Edge Edge, int Distance, bool Reserved)> {
-            (Core.Edge.Left, _anchor.X - screen.Left, work.Left > screen.Left),
-            (Core.Edge.Right, screen.Right - _anchor.X, work.Right < screen.Right),
-            (Core.Edge.Top, _anchor.Y - screen.Top, work.Top > screen.Top),
-            (Core.Edge.Bottom, screen.Bottom - _anchor.Y, work.Bottom < screen.Bottom)
+        var sides = new List<(Side Side, int Distance, bool Reserved)> {
+            (Side.Left, _anchor.X - screen.Left, work.Left > screen.Left),
+            (Side.Right, screen.Right - _anchor.X, work.Right < screen.Right),
+            (Side.Top, _anchor.Y - screen.Top, work.Top > screen.Top),
+            (Side.Bottom, screen.Bottom - _anchor.Y, work.Bottom < screen.Bottom)
         };
 
         var reserved = sides.Where(s => s.Reserved).ToList();
-        return (reserved.Count > 0 ? reserved : sides).MinBy(s => s.Distance).Edge;
+        return (reserved.Count > 0 ? reserved : sides).MinBy(s => s.Distance).Side;
     }
 }
