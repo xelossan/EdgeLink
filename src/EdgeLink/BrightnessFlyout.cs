@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Media;
 using System.Windows.Threading;
 using EdgeLink.Native;
 using EdgeLink.Services;
@@ -20,6 +19,8 @@ internal sealed class BrightnessFlyout : Window {
 
     /// <summary>The taskbar and its tray overflow: clicking them does not dismiss the panel (the tray icon toggles it itself).</summary>
     private static readonly HashSet<string> ShellTrayClasses = ["Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland"];
+
+    private enum Side { Left, Top, Right, Bottom }
 
     private readonly BrightnessService _brightness;
     private readonly StackPanel _rows = new();
@@ -45,11 +46,7 @@ internal sealed class BrightnessFlyout : Window {
 
         var title = new TextBlock { Text = "Brightness", FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
 
-        var open = new Button {
-            Content = new TextBlock { Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14 },
-            ToolTip = "Open EdgeLink", Padding = new Thickness(8, 6, 8, 6),
-            Background = Brushes.Transparent, BorderThickness = new Thickness(0)
-        };
+        var open = Ui.IconButton(Ui.OpenGlyph, "Open EdgeLink");
         open.Click += (_, _) => {
             Dismiss();
             showWindow();
@@ -83,14 +80,14 @@ internal sealed class BrightnessFlyout : Window {
 
         // decided after the activation change has fully played out, never from inside it
         Deactivated += (_, _) => Dispatcher.BeginInvoke(() => {
-            var foreground = GetForegroundWindow();
+            var foreground = NativeMethods.GetForegroundWindow();
             if (foreground != Handle && !IsShellTray(foreground)) Dismiss();
         });
 
         // Windows does not always let the panel take the focus; then it never hears that the user
         // went elsewhere, so the foreground window is watched as well
         _watch.Tick += (_, _) => {
-            var foreground = GetForegroundWindow();
+            var foreground = NativeMethods.GetForegroundWindow();
             if (foreground != Handle && foreground != _openedOver && !IsShellTray(foreground)) Dismiss();
         };
 
@@ -126,7 +123,7 @@ internal sealed class BrightnessFlyout : Window {
     public void Open()
     {
         NativeMethods.GetCursorPos(out _anchor);
-        _openedOver = GetForegroundWindow();
+        _openedOver = NativeMethods.GetForegroundWindow();
         IsOpen = true;
 
         RefreshRows();
@@ -196,19 +193,13 @@ internal sealed class BrightnessFlyout : Window {
         NativeMethods.DwmSetWindowAttribute(Handle, NativeMethods.DWMWA_CLOAK, ref value, sizeof(int));
     }
 
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
-
-    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-    private static extern int GetClassName(IntPtr hwnd, StringBuilder name, int size);
-
     private static bool IsShellTray(IntPtr hwnd)
     {
         // nothing has the focus for a moment while it passes between windows
         if (hwnd == IntPtr.Zero) return true;
 
         var name = new StringBuilder(64);
-        GetClassName(hwnd, name, name.Capacity);
+        NativeMethods.GetClassName(hwnd, name, name.Capacity);
         return ShellTrayClasses.Contains(name.ToString());
     }
 
@@ -237,10 +228,10 @@ internal sealed class BrightnessFlyout : Window {
         var alongX = Math.Clamp(_anchor.X - width / 2, work.Left + ScreenMargin, Math.Max(work.Left + ScreenMargin, work.Right - width - ScreenMargin));
         var alongY = Math.Clamp(_anchor.Y - height / 2, work.Top + ScreenMargin, Math.Max(work.Top + ScreenMargin, work.Bottom - height - ScreenMargin));
 
-        var (x, y) = TaskbarEdge(info) switch {
-            Core.Edge.Left => (work.Left + ScreenMargin, alongY),
-            Core.Edge.Right => (work.Right - width - ScreenMargin, alongY),
-            Core.Edge.Top => (alongX, work.Top + ScreenMargin),
+        var (x, y) = TaskbarSide(info) switch {
+            Side.Left => (work.Left + ScreenMargin, alongY),
+            Side.Right => (work.Right - width - ScreenMargin, alongY),
+            Side.Top => (alongX, work.Top + ScreenMargin),
             _ => (alongX, work.Bottom - height - ScreenMargin)
         };
 
@@ -254,19 +245,19 @@ internal sealed class BrightnessFlyout : Window {
     /// short of the screen. An auto-hiding taskbar takes no room; then it is the side the click was
     /// nearest to, since the icon was clicked on the taskbar.
     /// </summary>
-    private Core.Edge TaskbarEdge(NativeMethods.MONITORINFO info)
+    private Side TaskbarSide(NativeMethods.MONITORINFO info)
     {
         var screen = info.rcMonitor;
         var work = info.rcWork;
 
-        var sides = new List<(Core.Edge Edge, int Distance, bool Reserved)> {
-            (Core.Edge.Left, _anchor.X - screen.Left, work.Left > screen.Left),
-            (Core.Edge.Right, screen.Right - _anchor.X, work.Right < screen.Right),
-            (Core.Edge.Top, _anchor.Y - screen.Top, work.Top > screen.Top),
-            (Core.Edge.Bottom, screen.Bottom - _anchor.Y, work.Bottom < screen.Bottom)
+        var sides = new List<(Side Side, int Distance, bool Reserved)> {
+            (Side.Left, _anchor.X - screen.Left, work.Left > screen.Left),
+            (Side.Right, screen.Right - _anchor.X, work.Right < screen.Right),
+            (Side.Top, _anchor.Y - screen.Top, work.Top > screen.Top),
+            (Side.Bottom, screen.Bottom - _anchor.Y, work.Bottom < screen.Bottom)
         };
 
         var reserved = sides.Where(s => s.Reserved).ToList();
-        return (reserved.Count > 0 ? reserved : sides).MinBy(s => s.Distance).Edge;
+        return (reserved.Count > 0 ? reserved : sides).MinBy(s => s.Distance).Side;
     }
 }

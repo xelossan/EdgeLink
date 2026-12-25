@@ -28,7 +28,7 @@ public partial class App : Application {
 
         DispatcherUnhandledException += (_, args) => {
             Log.Write("Unhandled exception", args.Exception);
-            MessageBox.Show(args.Exception.Message, "EdgeLink", MessageBoxButton.OK, MessageBoxImage.Error);
+            Dialog.Show("Something went wrong", args.Exception.Message);
             args.Handled = true;
         };
 

@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Media;
 using EdgeLink.Core;
 using EdgeLink.Services;
 
@@ -32,7 +31,7 @@ internal sealed class BrightnessSlider : StackPanel {
 
         FrameworkElement lead = label != null
             ? new TextBlock { Text = label, ToolTip = label, Width = 104, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }
-            : new TextBlock { Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8 };
+            : new TextBlock { Text = Ui.BrightnessGlyph, FontFamily = Ui.IconFont, FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8 };
 
         _slider = new Slider {
             Minimum = 0, Maximum = 100, SmallChange = 1, LargeChange = 10, TickFrequency = 1, IsSnapToTickEnabled = true,

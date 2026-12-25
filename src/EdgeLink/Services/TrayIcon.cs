@@ -1,8 +1,8 @@
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
+using EdgeLink.Native;
 using WinForms = System.Windows.Forms;
 
 namespace EdgeLink.Services;
@@ -17,9 +17,6 @@ internal sealed class TrayIcon : IDisposable {
     private readonly ContextMenu _menu;
     private readonly MenuItem _enabledItem;
     private readonly BrightnessFlyout _flyout;
-
-    [DllImport("user32.dll")]
-    private static extern bool SetForegroundWindow(IntPtr hwnd);
 
     public TrayIcon(AppController controller, Action showWindow, Action exit)
     {
@@ -40,7 +37,7 @@ internal sealed class TrayIcon : IDisposable {
         _menu.Opened += (_, _) => {
             // a popup of a background application does not close when the user clicks elsewhere
             // unless its window is the foreground one
-            if (PresentationSource.FromVisual(_menu) is HwndSource source) SetForegroundWindow(source.Handle);
+            if (PresentationSource.FromVisual(_menu) is HwndSource source) NativeMethods.SetForegroundWindow(source.Handle);
         };
 
         using var stream = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/EdgeLink.ico"))!.Stream;

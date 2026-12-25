@@ -1,5 +1,7 @@
 bin/
 obj/
 publish/
+out/
+dist/
 .vs/
 *.user
