@@ -78,14 +78,14 @@ internal sealed class BrightnessFlyout : Window {
 
         // decided after the activation change has fully played out, never from inside it
         Deactivated += (_, _) => Dispatcher.BeginInvoke(() => {
-            var foreground = GetForegroundWindow();
+            var foreground = NativeMethods.GetForegroundWindow();
             if (foreground != Handle && !IsShellTray(foreground)) Dismiss();
         });
 
         // Windows does not always let the panel take the focus; then it never hears that the user
         // went elsewhere, so the foreground window is watched as well
         _watch.Tick += (_, _) => {
-            var foreground = GetForegroundWindow();
+            var foreground = NativeMethods.GetForegroundWindow();
             if (foreground != Handle && foreground != _openedOver && !IsShellTray(foreground)) Dismiss();
         };
 
@@ -121,7 +121,7 @@ internal sealed class BrightnessFlyout : Window {
     public void Open()
     {
         NativeMethods.GetCursorPos(out _anchor);
-        _openedOver = GetForegroundWindow();
+        _openedOver = NativeMethods.GetForegroundWindow();
         IsOpen = true;
 
         RefreshRows();
@@ -191,19 +191,13 @@ internal sealed class BrightnessFlyout : Window {
         NativeMethods.DwmSetWindowAttribute(Handle, NativeMethods.DWMWA_CLOAK, ref value, sizeof(int));
     }
 
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
-
-    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-    private static extern int GetClassName(IntPtr hwnd, StringBuilder name, int size);
-
     private static bool IsShellTray(IntPtr hwnd)
     {
         // nothing has the focus for a moment while it passes between windows
         if (hwnd == IntPtr.Zero) return true;
 
         var name = new StringBuilder(64);
-        GetClassName(hwnd, name, name.Capacity);
+        NativeMethods.GetClassName(hwnd, name, name.Capacity);
         return ShellTrayClasses.Contains(name.ToString());
     }
 
